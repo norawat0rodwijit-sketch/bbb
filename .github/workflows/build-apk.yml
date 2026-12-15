@@ -1,0 +1,32 @@
+name: Build POS APK
+on:
+  workflow_dispatch:
+  push:
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Find project
+        run: |
+          echo "--- files in repo ---"
+          find . -path ./.git -prune -o -type f -print | head -50
+          Z=$(find . -iname 'POS-android*.zip' -not -path './.git/*' | head -1)
+          if [ -n "$Z" ]; then mkdir -p _proj && unzip -o "$Z" -d _proj; fi
+          S=$(find . -name settings.gradle -not -path './.git/*' | head -1)
+          if [ -z "$S" ]; then echo "ไม่พบ settings.gradle - ยังไม่ได้อัปโหลดโปรเจกต์"; exit 1; fi
+          echo "PROJ=$(dirname "$S")" >> "$GITHUB_ENV"
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
+      - name: Build
+        run: cd "$PROJ" && gradle assembleRelease --no-daemon
+      - uses: actions/upload-artifact@v4
+        with:
+          name: POS-apk
+          path: ${{ env.PROJ }}/app/build/outputs/apk/release/*.apk
+
